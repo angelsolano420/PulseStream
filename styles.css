@@ -1,0 +1,118 @@
+:root {
+  --bg-primary: #070b14;
+  --bg-card: rgba(15, 23, 42, 0.72);
+  --bg-card-hover: rgba(30, 41, 59, 0.78);
+  --border-glass: rgba(255, 255, 255, 0.1);
+  --accent-indigo: #6366f1;
+  --accent-emerald: #10b981;
+}
+
+body {
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12) 0%, transparent 45%),
+                    radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.1) 0%, transparent 45%);
+}
+
+/* Efecto Glassmorphism */
+.glass-header {
+  background: rgba(7, 11, 20, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-footer {
+  background: rgba(10, 15, 28, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Orbes decorativos de fondo */
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.25;
+}
+
+.orb-primary {
+  width: 360px;
+  height: 360px;
+  background: #6366f1;
+  top: -80px;
+  left: -80px;
+}
+
+.orb-secondary {
+  width: 340px;
+  height: 340px;
+  background: #10b981;
+  bottom: 40px;
+  right: -60px;
+}
+
+/* Tarjeta individual de pista */
+.media-item-row {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.media-item-row:hover {
+  background: var(--bg-card-hover);
+  border-color: rgba(129, 140, 248, 0.3);
+}
+
+.media-item-row.is-selected {
+  border-color: rgba(99, 102, 241, 0.45);
+  background: rgba(30, 27, 75, 0.38);
+}
+
+/* Checkbox personalizado */
+.custom-checkbox {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.4rem;
+  border: 1.5px solid rgba(148, 163, 184, 0.5);
+  background-color: rgba(15, 23, 42, 0.9);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.custom-checkbox:checked {
+  background-color: var(--accent-indigo);
+  border-color: var(--accent-indigo);
+}
+
+.custom-checkbox:checked::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.4rem;
+  border-left: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+/* Scrollbar sutil */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #070b14;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

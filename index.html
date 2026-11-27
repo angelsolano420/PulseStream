@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="description" content="PulseStream - Sistema Jaguar">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>PulseStream — Music Downloader &amp; PWA</title>
+  <script>
+    // Solo inyectar manifest.json cuando se sirve por HTTP/HTTPS para evitar error CORS en file:///
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'manifest.json';
+      document.head.appendChild(link);
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white pb-32">
+
+  <!-- Ambient Glows -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="ambient-orb orb-primary"></div>
+    <div class="ambient-orb orb-secondary"></div>
+  </div>
+
+  <!-- Navbar / Header -->
+  <header class="sticky top-0 z-30 glass-header border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-emerald-400 p-0.5 shadow-lg shadow-indigo-500/20">
+          <div class="w-full h-full bg-slate-950/90 rounded-[10px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">PulseStream</h1>
+            <span id="backendStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Sistema Jaguar
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Music Downloader · Este sistema es patrosinado por el bendito codigo abierto
+      
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="inline-flex rounded-xl bg-slate-900/90 p-1 border border-white/10">
+          <button id="tabDownloaderBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+            1. Buscador
+          </button>
+          <button id="tabDownloadsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            2. Descargas (<span id="downloadsCountBadge">0</span>)
+          </button>
+        </div>
+
+        <button id="installPwaBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span class="hidden sm:inline">Instalar PWA</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 flex-1 space-y-6">
+
+    <!-- VISTA 1: ANALIZADOR Y LISTA DE RESULTADOS -->
+    <div id="downloaderView" class="space-y-6">
+      <!-- A. Sección Superior (Entrada de Enlace + Nombre de Artista + Filtro) -->
+      <section aria-labelledby="search-heading" class="glass-card rounded-2xl p-5 sm:p-6 border border-white/10 shadow-2xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 id="search-heading" class="text-base sm:text-lg font-semibold text-white">Analizar Canal por Videos o Playlist</h2>
+            <p class="text-xs sm:text-sm text-slate-400">No reinicie la pagina mientras la musica se descargas</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-preset="youtube" class="preset-chip text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition">
+              YouTube : Links : canal/videos, canal/playlist, una cancion o playlist
+            </button>
+            
+          </div>
+        </div>
+
+        <form id="analyzeForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="relative sm:col-span-2">
+              <input
+                id="urlInput"
+                type="url"
+                required
+                value="https://www.youtube.com/@LEFTYSMOFICIAL/videos"
+                placeholder="Pega el enlace del canal, playlist o álbum (YouTube y Spotify)..."
+                class="w-full pl-4 pr-9 py-3 rounded-xl bg-slate-900/90 border border-white/15 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/70"
+              />
+              <button
+                id="clearUrlBtn"
+                type="button"
+                title="Limpiar enlace"
+                class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-200"
+              >
+                ✕
+              </button>
+            </div>
+            <div>
+              <input
+                id="artistNameInput"
+                type="text"
+                value="Lefty SM"
+                placeholder="Nombre del artista (opcional)..."
+                class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-white/15 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/70"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="excludeFilterCheckbox" type="checkbox" checked class="custom-checkbox" />
+              <span>Omitir automáticamente <code class="text-indigo-300">#shorts, entrevistas, detrás de cámaras, vlog, trailer</code></span>
+            </label>
+
+            <div class="flex items-center gap-2">
+              <button
+                id="analyzeBtn"
+                type="submit"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-lg shadow-indigo-600/25 transition"
+              >
+                <svg id="analyzeIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+                </svg>
+                <svg id="analyzeSpinner" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span id="analyzeBtnText">Buscar</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- B. Sección Central (Lista de Resultados Interactiva) -->
+      <section aria-labelledby="results-heading" class="glass-card rounded-2xl p-5 sm:p-6 border border-white/10 shadow-2xl space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 id="results-heading" class="text-base sm:text-lg font-semibold text-white">Publicaciones Encontradas</h2>
+            <span id="playlistBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"></span>
+            <span id="excludedStatsBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/25"></span>
+            <span id="selectionStats" class="text-xs text-slate-400"></span>
+          </div>
+
+          <!-- Controles Globales -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="filterInput"
+              type="search"
+              placeholder="Filtrar por título o canal..."
+              class="w-full sm:w-44 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-white/10 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+            />
+            <button id="selectAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition">
+              Seleccionar todos
+            </button>
+            <button id="deselectAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition">
+              Deseleccionar todos
+            </button>
+            <button id="invertSelectionBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition">
+              Invertir selección
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Pistas / Videos -->
+        <div id="mediaList" class="space-y-2.5" role="list"></div>
+
+        <!-- Estado Vacío -->
+        <div id="emptyState" class="hidden py-10 text-center space-y-2">
+          <p class="text-sm text-slate-300 font-medium">Buscador limpio y listo para una nueva búsqueda</p>
+          <p class="text-xs text-slate-500">Pega un enlace arriba y pulsa Buscar para añadir más pistas a la cola de descargas.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- VISTA 2: COLA DE DESCARGAS (Solo 2 estados: Pendiente y Descargando) -->
+    <section id="downloadsView" class="hidden glass-card rounded-2xl p-5 sm:p-6 border border-white/10 shadow-2xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white">Cola de descargas</h2>
+          <p class="text-xs text-slate-400">Archivos en descarga activa y pendientes en cola (sin historial guardado)</p>
+        </div>
+        <span id="downloadsSummary" class="text-xs font-medium text-indigo-300">
+          0 en cola
+        </span>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="filterAllDownloads" type="button" data-queue-filter="all"
+          class="queue-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+          Todas
+        </button>
+        <button id="filterActiveDownloads" type="button" data-queue-filter="descargando"
+          class="queue-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 transition">
+          Descargando
+        </button>
+        <button id="filterPendingDownloads" type="button" data-queue-filter="pendiente"
+          class="queue-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 transition">
+          Pendientes
+        </button>
+      </div>
+
+      <div id="downloadsList" class="space-y-2.5"></div>
+
+      <div id="downloadsEmpty" class="py-10 text-center">
+        <p class="text-sm text-slate-300 font-medium">No hay descargas en cola</p>
+        <p class="text-xs text-slate-500 mt-1">Las canciones que envíes desde el buscador se irán acumulando aquí.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- C. Sección Inferior (Barra de Acciones Finales) -->
+  <footer class="fixed bottom-0 inset-x-0 z-40 glass-footer border-t border-white/10">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 flex-1 sm:flex-initial">
+          <label for="formatSelect" class="text-xs font-medium text-slate-400 shrink-0">Formato:</label>
+          <select id="formatSelect" class="bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none pr-2 cursor-pointer w-full">
+            <option value="mp3" class="bg-slate-900 text-white">MP3 (Audio · 320kbps)</option>
+            <option value="mp4" class="bg-slate-900 text-white">MP4 (Video · 1080p)</option>
+            <option value="m4a" class="bg-slate-900 text-white">M4A (Audio · AAC)</option>
+            <option value="wav" class="bg-slate-900 text-white">WAV (Lossless PCM)</option>
+          </select>
+        </div>
+
+        <button
+          id="chooseDirBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-white/15 transition flex-1 sm:flex-initial"
+        >
+          <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+          </svg>
+          <span id="dirLabel" class="truncate max-w-[180px]">Guardar en: Descargas</span>
+        </button>
+      </div>
+
+      <button
+        id="downloadSelectedBtn"
+        type="button"
+        class="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl font-semibold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 disabled:opacity-40 disabled:pointer-events-none shadow-lg shadow-emerald-500/20 transition"
+      >
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        <span id="downloadBtnText">Enviar a Cola (0)</span>
+      </button>
+    </div>
+    
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
