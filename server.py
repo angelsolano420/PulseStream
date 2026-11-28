@@ -55,6 +55,19 @@ PALABRAS_EXCLUIDAS_DEFAULT = [
 
 FORMATOS_PERMITIDOS = {"mp3", "m4a", "wav", "mp4"}
 BIBLIOTECA_LOCK = threading.RLock()
+COOKIES_LOCK = threading.RLock()
+
+COOKIES_SOURCE = Path(os.environ.get("YTDLP_COOKIES_FILE", "/etc/secrets/cookies.txt"))
+COOKIES_RUNTIME = Path(tempfile.gettempdir()) / "pulsestream_cookies.txt"
+
+
+def obtener_cookiefile():
+    """Copia las cookies a /tmp (escritura permitida) y devuelve su ruta."""
+    with COOKIES_LOCK:
+        if COOKIES_SOURCE.exists() and COOKIES_SOURCE.stat().st_size > 0:
+            shutil.copyfile(COOKIES_SOURCE, COOKIES_RUNTIME)
+            return str(COOKIES_RUNTIME)
+    return None
 
 
 def cargar_biblioteca():
@@ -132,6 +145,10 @@ def analizar_canal(url):
         "retries": 3,
         "extractor_retries": 3,
     }
+
+    cookiefile = obtener_cookiefile()
+    if cookiefile:
+        opciones["cookiefile"] = cookiefile
 
     try:
         with yt_dlp.YoutubeDL(opciones) as extractor:
@@ -323,6 +340,11 @@ def opciones_descarga(item, formato, outtmpl):
             "format": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
             "merge_output_format": "mp4",
         })
+
+    cookiefile = obtener_cookiefile()
+    if cookiefile:
+        base["cookiefile"] = cookiefile
+
     return base
 
 
@@ -351,7 +373,7 @@ def descargar_archivo_temporal(item, formato="mp3"):
     try:
         opciones = opciones_descarga(item, formato, outtmpl)
         with yt_dlp.YoutubeDL(opciones) as ydl:
-            resultado = ydl.download([url])
+            ydl.download([url])
 
         archivos = [
             archivo for archivo in directorio.iterdir()
@@ -459,6 +481,7 @@ class PulseStreamHandler(SimpleHTTPRequestHandler):
                 "ok": True,
                 "ytdlp": YTDLP_AVAILABLE,
                 "ffmpeg": shutil.which("ffmpeg") is not None,
+                "cookies": COOKIES_SOURCE.exists() and COOKIES_SOURCE.stat().st_size > 0,
                 "max_items": MAX_PLAYLIST_ITEMS,
             })
             return
@@ -615,6 +638,8 @@ def main():
     servidor = ThreadingHTTPServer((HOST, PORT), PulseStreamHandler)
     servidor.daemon_threads = True
 
+    cookies_activas = COOKIES_SOURCE.exists() and COOKIES_SOURCE.stat().st_size > 0
+
     print("=" * 58)
     print("  PULSESTREAM PWA + YT-DLP SERVER")
     print("=" * 58)
@@ -622,6 +647,7 @@ def main():
     print(f"  Puerto            : {PORT}")
     print(f"  yt-dlp activo     : {'SÍ' if YTDLP_AVAILABLE else 'NO'}")
     print(f"  FFmpeg activo     : {'SÍ' if shutil.which('ffmpeg') else 'NO'}")
+    print(f"  Cookies activas   : {'SÍ' if cookies_activas else 'NO'}")
     print(f"  Biblioteca        : {DATABASE_FILE}")
     print("=" * 58)
 
